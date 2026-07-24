@@ -99,6 +99,7 @@ show_border: false
 
 | Version | Notes |
 |---|---|
+| 1.0.16 | Fixed non-live camera mode refresh behavior so updates respect the configured `camera_refresh_seconds` interval instead of refreshing instantly on every state update. Also forces an immediate first still-image load when live mode is disabled, avoiding an empty map while waiting for the first interval tick. |
 | 1.0.15 | Added `camera_live_mode` setting (default `true`) so live camera updates remain enabled by default, with an option to disable live mode for cropped tall camera maps while keeping periodic map refresh updates. Added `camera_refresh_seconds` setting (`1`-`30`, default `3`) to control periodic refresh when live mode is disabled. |
 | 1.0.14 | Made the draw overlay lazy so it is only created when Mow area drawing is used. |
 | 1.0.13 | Added map position setting (`map_position`: top/left/right). |

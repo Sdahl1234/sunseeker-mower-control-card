@@ -1290,6 +1290,7 @@ class SunseekerMowerControlCard extends HTMLElement {
                     stillImage.src = initialUrl;
                 }
                 mapWrapper.appendChild(stillImage);
+                this._refreshStillCameraImage();
                 this._cameraRefreshTimer = setInterval(
                     () => this._refreshStillCameraImage(),
                     this._cameraRefreshSeconds * 1000,
@@ -1496,7 +1497,10 @@ class SunseekerMowerControlCard extends HTMLElement {
         if (borderBtn) {
             borderBtn.disabled = !this._borderButtonEntity;
         }
-        this._refreshStillCameraImage();
+        const stillImage = this.shadowRoot.getElementById("camera-still-image");
+        if (stillImage && !stillImage.getAttribute("src")) {
+            this._refreshStillCameraImage();
+        }
         this._updateDrawControls();
         this._ensureDrawOverlay();
         this._renderDrawOverlay();
@@ -1784,7 +1788,7 @@ class SunseekerMowerControlCardEditor extends HTMLElement {
                 ` : ""}
 
                 <br />
-                Version 1.0.15
+                Version 1.0.16
             </div>
         `;
 
