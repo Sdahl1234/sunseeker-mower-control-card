@@ -388,15 +388,16 @@ class SunseekerMowerControlCard extends HTMLElement {
         this._initialized = false;
     }
 
+    connectedCallback() {
+        this._startStillCameraRefreshTimer();
+    }
+
     disconnectedCallback() {
         if (this._overlayResizeObserver) {
             this._overlayResizeObserver.disconnect();
             this._overlayResizeObserver = null;
         }
-        if (this._cameraRefreshTimer) {
-            clearInterval(this._cameraRefreshTimer);
-            this._cameraRefreshTimer = null;
-        }
+        this._stopStillCameraRefreshTimer();
     }
 
     static getConfigElement() {
@@ -494,6 +495,32 @@ class SunseekerMowerControlCard extends HTMLElement {
         if (nextUrl) {
             stillImage.src = nextUrl;
         }
+    }
+
+    _stopStillCameraRefreshTimer() {
+        if (this._cameraRefreshTimer) {
+            clearInterval(this._cameraRefreshTimer);
+            this._cameraRefreshTimer = null;
+        }
+    }
+
+    _startStillCameraRefreshTimer() {
+        this._stopStillCameraRefreshTimer();
+
+        if (!this.isConnected || !this._cameraEntity?.startsWith("camera.") || this._cameraLiveMode) {
+            return;
+        }
+
+        const stillImage = this.shadowRoot?.getElementById("camera-still-image");
+        if (!stillImage) {
+            return;
+        }
+
+        this._refreshStillCameraImage();
+        this._cameraRefreshTimer = setInterval(
+            () => this._refreshStillCameraImage(),
+            this._cameraRefreshSeconds * 1000,
+        );
     }
 
     set hass(hass) {
@@ -1040,10 +1067,7 @@ class SunseekerMowerControlCard extends HTMLElement {
 
     async _render() {
         if (!this.shadowRoot) return;
-        if (this._cameraRefreshTimer) {
-            clearInterval(this._cameraRefreshTimer);
-            this._cameraRefreshTimer = null;
-        }
+        this._stopStillCameraRefreshTimer();
         this.shadowRoot.innerHTML = `
             <style>
                 :host {
@@ -1290,11 +1314,7 @@ class SunseekerMowerControlCard extends HTMLElement {
                     stillImage.src = initialUrl;
                 }
                 mapWrapper.appendChild(stillImage);
-                this._refreshStillCameraImage();
-                this._cameraRefreshTimer = setInterval(
-                    () => this._refreshStillCameraImage(),
-                    this._cameraRefreshSeconds * 1000,
-                );
+                this._startStillCameraRefreshTimer();
             } else {
                 const cardConfig = {
                     type: "picture-entity",
@@ -1788,7 +1808,7 @@ class SunseekerMowerControlCardEditor extends HTMLElement {
                 ` : ""}
 
                 <br />
-                Version 1.0.16
+                Version 1.0.17
             </div>
         `;
 
