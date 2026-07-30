@@ -99,6 +99,7 @@ show_border: false
 
 | Version | Notes |
 |---|---|
+| 1.0.18 | Fixed mowing-area point placement when `camera_live_mode` is enabled by mapping overlay clicks to the actual rendered live camera viewport instead of the full wrapper bounds. |
 | 1.0.17 | Fixed non-live camera refresh stopping after leaving Home Assistant card edit mode. The still-image refresh timer now restarts correctly when the card reconnects, so camera updates continue without needing a browser refresh. |
 | 1.0.16 | Fixed non-live camera mode refresh behavior so updates respect the configured `camera_refresh_seconds` interval instead of refreshing instantly on every state update. Also forces an immediate first still-image load when live mode is disabled, avoiding an empty map while waiting for the first interval tick. |
 | 1.0.15 | Added `camera_live_mode` setting (default `true`) so live camera updates remain enabled by default, with an option to disable live mode for cropped tall camera maps while keeping periodic map refresh updates. Added `camera_refresh_seconds` setting (`1`-`30`, default `3`) to control periodic refresh when live mode is disabled. |

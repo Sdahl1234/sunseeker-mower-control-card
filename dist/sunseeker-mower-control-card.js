@@ -825,16 +825,107 @@ class SunseekerMowerControlCard extends HTMLElement {
         return [px, py];
     }
 
+    _findRenderedMapMedia(root) {
+        if (!root) {
+            return null;
+        }
+
+        const stack = [root];
+        while (stack.length) {
+            const current = stack.shift();
+            if (!current) {
+                continue;
+            }
+
+            if (
+                current instanceof Element
+                && current !== root
+                && ["IMG", "VIDEO", "CANVAS"].includes(current.tagName)
+            ) {
+                const rect = current.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    return current;
+                }
+            }
+
+            if (current instanceof Element && current.shadowRoot) {
+                stack.push(current.shadowRoot);
+            }
+
+            const children = current.children || [];
+            for (const child of children) {
+                stack.push(child);
+            }
+        }
+
+        return null;
+    }
+
+    _getMapViewport(overlay) {
+        const overlayRect = overlay?.getBoundingClientRect();
+        if (!overlayRect || !overlayRect.width || !overlayRect.height) {
+            return null;
+        }
+
+        const mapWrapper = this.shadowRoot?.querySelector(".map-wrapper");
+        const media = this._findRenderedMapMedia(mapWrapper);
+        if (!media) {
+            return {
+                offsetX: 0,
+                offsetY: 0,
+                width: overlayRect.width,
+                height: overlayRect.height,
+            };
+        }
+
+        const mediaRect = media.getBoundingClientRect();
+        const left = Math.max(overlayRect.left, mediaRect.left);
+        const top = Math.max(overlayRect.top, mediaRect.top);
+        const right = Math.min(overlayRect.right, mediaRect.right);
+        const bottom = Math.min(overlayRect.bottom, mediaRect.bottom);
+        const width = Math.max(0, right - left);
+        const height = Math.max(0, bottom - top);
+
+        if (!width || !height) {
+            return {
+                offsetX: 0,
+                offsetY: 0,
+                width: overlayRect.width,
+                height: overlayRect.height,
+            };
+        }
+
+        return {
+            offsetX: left - overlayRect.left,
+            offsetY: top - overlayRect.top,
+            width,
+            height,
+        };
+    }
+
+    _eventToMapPoint(event, overlay, bounds) {
+        const rect = overlay.getBoundingClientRect();
+        const viewport = this._getMapViewport(overlay);
+        if (!viewport) {
+            return null;
+        }
+
+        const pixelX = event.clientX - rect.left - viewport.offsetX;
+        const pixelY = event.clientY - rect.top - viewport.offsetY;
+
+        return this._toMapCoordinates(pixelX, pixelY, viewport.width, viewport.height, bounds);
+    }
+
     _onDrawOverlayClick(event) {
         const overlay = this.shadowRoot?.getElementById("draw-overlay");
         const bounds = this._getMapBounds();
         if (!this._isModelX() || !this._drawEnabled || !overlay || !bounds) {
             return;
         }
-        const rect = overlay.getBoundingClientRect();
-        const pixelX = event.clientX - rect.left;
-        const pixelY = event.clientY - rect.top;
-        const mapPoint = this._toMapCoordinates(pixelX, pixelY, rect.width, rect.height, bounds);
+        const mapPoint = this._eventToMapPoint(event, overlay, bounds);
+        if (!mapPoint) {
+            return;
+        }
         this._drawPoints.push(mapPoint);
         this._drawCursorPoint = mapPoint;
         this._renderDrawOverlay();
@@ -848,16 +939,10 @@ class SunseekerMowerControlCard extends HTMLElement {
             return;
         }
 
-        const rect = overlay.getBoundingClientRect();
-        const pixelX = event.clientX - rect.left;
-        const pixelY = event.clientY - rect.top;
-        this._drawCursorPoint = this._toMapCoordinates(
-            pixelX,
-            pixelY,
-            rect.width,
-            rect.height,
-            bounds,
-        );
+        this._drawCursorPoint = this._eventToMapPoint(event, overlay, bounds);
+        if (!this._drawCursorPoint) {
+            return;
+        }
         this._renderDrawOverlay();
     }
 
@@ -886,9 +971,8 @@ class SunseekerMowerControlCard extends HTMLElement {
 
         overlay.classList.toggle("is-enabled", this._isModelX() && this._drawEnabled && !!bounds);
 
-        const width = overlay.clientWidth;
-        const height = overlay.clientHeight;
-        if (!width || !height) {
+        const viewport = this._getMapViewport(overlay);
+        if (!viewport?.width || !viewport?.height) {
             return;
         }
 
@@ -897,13 +981,18 @@ class SunseekerMowerControlCard extends HTMLElement {
             return;
         }
 
-        const pixelPoints = this._drawPoints.map((point) => this._toPixelCoordinates(point, width, height, bounds));
+        const pixelPoints = this._drawPoints.map((point) => {
+            const [x, y] = this._toPixelCoordinates(point, viewport.width, viewport.height, bounds);
+            return [x + viewport.offsetX, y + viewport.offsetY];
+        });
         const polylinePoints = pixelPoints.map((p) => `${p[0]},${p[1]}`).join(" ");
         const polygonPoints = this._drawPoints.length >= 3 ? polylinePoints : "";
         const previewLine = this._drawCursorPoint && this._drawPoints.length
             ? (() => {
                 const [x1, y1] = pixelPoints[pixelPoints.length - 1];
-                const [x2, y2] = this._toPixelCoordinates(this._drawCursorPoint, width, height, bounds);
+                const [cursorX, cursorY] = this._toPixelCoordinates(this._drawCursorPoint, viewport.width, viewport.height, bounds);
+                const x2 = cursorX + viewport.offsetX;
+                const y2 = cursorY + viewport.offsetY;
                 return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255, 87, 34, 0.7)" stroke-width="2" stroke-dasharray="6 4"></line>`;
             })()
             : "";
@@ -1808,7 +1897,7 @@ class SunseekerMowerControlCardEditor extends HTMLElement {
                 ` : ""}
 
                 <br />
-                Version 1.0.17
+                Version 1.0.18
             </div>
         `;
 
