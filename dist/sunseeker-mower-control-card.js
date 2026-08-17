@@ -15,6 +15,7 @@ const TRANSLATIONS = {
         area_draw_hint: "Tap map to draw mowing area",
         area_missing_map: "No map data available for drawing",
         state: "State",
+        battery_entity: "Battery entity",
         mower_entity: "Mower entity",
         zone_entity: "Zone select entity",
         camera_entity: "Camera/Image entity",
@@ -50,6 +51,7 @@ const TRANSLATIONS = {
         area_draw_hint: "Tryk på kortet for at tegne klippeområde",
         area_missing_map: "Ingen kortdata tilgængelig for tegning",
         state: "Status",
+        battery_entity: "Batteri enhed",
         mower_entity: "Plæneklipper enhed",
         zone_entity: "Zonevælger enhed",
         camera_entity: "Kamera/Billede enhed",
@@ -83,6 +85,7 @@ const TRANSLATIONS = {
         area_draw_hint: "Auf die Karte tippen, um den Mähbereich zu zeichnen",
         area_missing_map: "Keine Kartendaten zum Zeichnen verfügbar",
         state: "Status",
+        battery_entity: "Batterie Entität",
         mower_entity: "Mäher Entität",
         zone_entity: "Zonenauswahl Entität",
         camera_entity: "Kamera/Bild Entität",
@@ -116,6 +119,7 @@ const TRANSLATIONS = {
         area_draw_hint: "Touchez la carte pour dessiner la zone de tonte",
         area_missing_map: "Aucune donnée de carte disponible pour le dessin",
         state: "État",
+        battery_entity: "Entité batterie",
         mower_entity: "Entité de la tondeuse",
         zone_entity: "Entité de sélection de zone",
         camera_entity: "Entité Caméra/Image",
@@ -149,6 +153,7 @@ const TRANSLATIONS = {
         area_draw_hint: "Napauta karttaa piirtääksesi leikkuualueen",
         area_missing_map: "Ei karttatietoja piirtämistä varten",
         state: "Tila",
+        battery_entity: "Akun entiteetti",
         mower_entity: "Ruohonleikkuri-entiteetti",
         zone_entity: "Vyöhykevalinta-entiteetti",
         camera_entity: "Kamera/Kuva-entiteetti",
@@ -182,6 +187,7 @@ const TRANSLATIONS = {
         area_draw_hint: "Dotknij mapy, aby narysować obszar koszenia",
         area_missing_map: "Brak danych mapy do rysowania",
         state: "Stan",
+        battery_entity: "Encja baterii",
         mower_entity: "Encja kosiarki",
         zone_entity: "Encja wyboru strefy",
         camera_entity: "Encja kamery/obrazu",
@@ -371,6 +377,7 @@ class SunseekerMowerControlCard extends HTMLElement {
         this._entity = "";
         this._zoneEntity = "";
         this._cameraEntity = "";
+        this._batteryEntity = "";
         this._cameraLiveMode = true;
         this._cameraRefreshSeconds = 3;
         this._hass = null;
@@ -413,6 +420,7 @@ class SunseekerMowerControlCard extends HTMLElement {
             entity: mower,
             zone_entity: zone,
             camera_entity: camera,
+            battery_entity: "",
             camera_live_mode: true,
             camera_refresh_seconds: 3,
             map_position: "top",
@@ -428,6 +436,7 @@ class SunseekerMowerControlCard extends HTMLElement {
         this._entity = config.entity;
         this._zoneEntity = config.zone_entity;
         this._cameraEntity = config.camera_entity;
+        this._batteryEntity = config.battery_entity || "";
         this._cameraLiveMode = config.camera_live_mode !== false;
         this._cameraRefreshSeconds = this._normalizeCameraRefreshSeconds(config.camera_refresh_seconds);
         this._mapPosition = this._normalizeMapPosition(config.map_position);
@@ -555,6 +564,84 @@ class SunseekerMowerControlCard extends HTMLElement {
         if (!this._hass || !this._entity) return;
         const stateObj = this._hass.states[this._entity];
         this._mowerState = stateObj ? stateObj.state : "unknown";
+    }
+
+    _normalizeBatteryValue(rawBattery) {
+        if (rawBattery === null || rawBattery === undefined) {
+            return null;
+        }
+
+        let battery = Number(rawBattery);
+        if (!Number.isFinite(battery) && typeof rawBattery === "string") {
+            const parsed = Number.parseFloat(rawBattery.replace(",", "."));
+            if (Number.isFinite(parsed)) {
+                battery = parsed;
+            }
+        }
+        if (!Number.isFinite(battery)) {
+            return null;
+        }
+
+        return Math.max(0, Math.min(100, Math.round(battery)));
+    }
+
+    _getMowerBatteryPercentage() {
+        if (!this._hass || !this._batteryEntity) return null;
+        const batteryState = this._hass.states?.[this._batteryEntity];
+        if (!batteryState) {
+            return null;
+        }
+
+        const batteryFromState = this._normalizeBatteryValue(batteryState.state);
+        if (batteryFromState !== null) {
+            return batteryFromState;
+        }
+
+        return this._normalizeBatteryValue(
+            batteryState.attributes?.battery_level ??
+            batteryState.attributes?.battery ??
+            batteryState.attributes?.battery_percent ??
+            batteryState.attributes?.batteryPercentage ??
+            batteryState.attributes?.charge_level
+        );
+    }
+
+    _getBatteryIcon(battery) {
+        if (battery === null) {
+            return "";
+        }
+        if (battery <= 10) {
+            return "mdi:battery-10";
+        }
+        if (battery >= 95) {
+            return "mdi:battery";
+        }
+        const decile = Math.floor(battery / 10) * 10;
+        return `mdi:battery-${decile}`;
+    }
+
+    _getBatteryColor(battery) {
+        if (battery === null) {
+            return "var(--ha-card-text)";
+        }
+        if (battery >= 80) {
+            return "var(--success-color, #43a047)";
+        }
+        if (battery >= 30) {
+            return "var(--warning-color, #f9a825)";
+        }
+        return "var(--error-color, #e53935)";
+    }
+
+    _getStateRowMarkup() {
+        const stateText = `${_t("state", this._hass)}: ${_stateValue(this._mowerState, this._hass)}`;
+        const battery = this._getMowerBatteryPercentage();
+        if (battery === null) {
+            return stateText;
+        }
+        const batteryIcon = this._getBatteryIcon(battery);
+        const batteryColor = this._getBatteryColor(battery);
+        return `${stateText} <span class="battery-indicator" style="color: ${batteryColor}"><ha-icon icon="${batteryIcon}"></ha-icon>${battery}%</span>`;
     }
 
     _toggleZone(zone) {
@@ -1354,6 +1441,19 @@ class SunseekerMowerControlCard extends HTMLElement {
                     margin-bottom: 8px;
                     font-weight: bold;
                     color: var(--ha-card-text);
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    flex-wrap: wrap;
+                    justify-content: center;
+                }
+                .state-row .battery-indicator {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                }
+                .state-row .battery-indicator ha-icon {
+                    --mdc-icon-size: 18px;
                 }
                 .mower-block.compact-state {
                     padding-bottom: 0;
@@ -1439,8 +1539,7 @@ class SunseekerMowerControlCard extends HTMLElement {
         }
 
         // Add mower controls below the picture card
-        const stateLabel = _t("state", this._hass);
-        const stateValue = _stateValue(this._mowerState, this._hass);
+        const stateRowMarkup = this._getStateRowMarkup();
         const actionButtonsClass = this._showBorder && !this._isModelX()
             ? "action-buttons is-five-actions"
             : "action-buttons";
@@ -1482,7 +1581,7 @@ class SunseekerMowerControlCard extends HTMLElement {
 
 
             <div class="state-row" id="state-row">
-                ${stateLabel}: ${stateValue}
+                ${stateRowMarkup}
             </div>
             <div class="draw-controls" id="draw-controls">
                 <button class="action-btn" id="clear-area-btn">
@@ -1601,7 +1700,7 @@ class SunseekerMowerControlCard extends HTMLElement {
         const stateRow = this.shadowRoot.getElementById("state-row");
         const borderBtn = this.shadowRoot.getElementById("border-btn");
         if (stateRow) {
-            stateRow.textContent = `${_t("state", this._hass)}: ${_stateValue(this._mowerState, this._hass)}`;
+            stateRow.innerHTML = this._getStateRowMarkup();
         }
         if (borderBtn) {
             borderBtn.disabled = !this._borderButtonEntity;
@@ -1641,6 +1740,9 @@ class SunseekerMowerControlCardEditor extends HTMLElement {
     }
     get _cameraEntity() {
         return this._config?.camera_entity || "";
+    }
+    get _batteryEntity() {
+        return this._config?.battery_entity || "";
     }
     get _cameraLiveMode() {
         return this._config?.camera_live_mode !== false;
@@ -1816,6 +1918,9 @@ class SunseekerMowerControlCardEditor extends HTMLElement {
                 <label for="camera_entity">${_t("camera_entity", this._hass)}</label>
                 <span id="picker-camera"></span>
                 <br />
+                <label for="battery_entity">${_t("battery_entity", this._hass)}</label>
+                <span id="picker-battery"></span>
+                <br />
                 <label>
                     <input
                         type="checkbox"
@@ -1897,7 +2002,7 @@ class SunseekerMowerControlCardEditor extends HTMLElement {
                 ` : ""}
 
                 <br />
-                Version 1.0.18
+                Version 1.0.19
             </div>
         `;
 
@@ -1942,6 +2047,20 @@ class SunseekerMowerControlCardEditor extends HTMLElement {
             this._fireConfigChanged();
         });
         this.querySelector("#picker-camera").appendChild(pickerCamera);
+
+        // Battery picker
+        const pickerBattery = document.createElement("ha-entity-picker");
+        pickerBattery.hass = this._hass;
+        pickerBattery.value = this._batteryEntity;
+        pickerBattery.setAttribute("data-config-value", "battery_entity");
+        pickerBattery.setAttribute("domain-filter", "sensor");
+        pickerBattery.setAttribute("include-domains", "sensor");
+        pickerBattery.includeDomains = ["sensor"];
+        pickerBattery.addEventListener("value-changed", (ev) => {
+            this._config = { ...this._config, battery_entity: ev.detail.value || "" };
+            this._fireConfigChanged();
+        });
+        this.querySelector("#picker-battery").appendChild(pickerBattery);
 
         // Other input handlers
         this.querySelector("#header").onchange = (ev) => {

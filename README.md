@@ -16,6 +16,7 @@ A custom Lovelace card for the [Sunseeker](https://www.home-assistant.io/integra
 - **Freehand area drawing** (Model X only) — an SVG overlay on the map lets you tap or click to place polygon vertices. A dashed preview line tracks the cursor as you draw. Once three or more points are placed, *Mow area* sends the polygon to the mower via `sunseeker.start_mowing_selected_area`. *Clear area* resets the polygon at any time.
 - **End task button** (Model X only) — calls `sunseeker.stop_task` to terminate the current mowing task.
 - **Live state display** — shows the current mower state (e.g. Mowing, Charging, Standby, Stuck) translated into the dashboard language.
+- **Optional battery display** — you can select a battery sensor entity (`battery_entity`) and the card will show battery percentage next to mower state. If no battery entity is selected, battery is not shown.
 - **Model selection** — choose between *Model X* (enables drawing and End task) and *Model V* (standard controls only).
 - **Configurable button appearance** — icons and text labels can each be toggled on/off independently.
 - **Localised UI** — all button labels and state values are translated for English, Danish, Finnish, French, German, and Polish, following the user's Home Assistant language setting.
@@ -58,6 +59,7 @@ A custom Lovelace card for the [Sunseeker](https://www.home-assistant.io/integra
 | `entity` | `string` | **required** | Entity ID of the Sunseeker lawn mower (e.g. `lawn_mower.sunseeker`). |
 | `zone_entity` | `string` | — | Entity ID of the zone select entity (e.g. `select.sunseeker_zone`). Used to populate zone buttons. |
 | `camera_entity` | `string` | — | Entity ID of the camera or image entity for the map view (e.g. `image.sunseeker_mower_map`). Auto-discovered if omitted. |
+| `battery_entity` | `string` | — | Entity ID of a battery sensor (e.g. `sensor.sunseeker_battery`). When set, battery percentage is shown next to state; when omitted, battery is hidden. |
 | `camera_live_mode` | `boolean` | `true` | For `camera.*` entities, enable Home Assistant live camera mode. Disable if your camera map is cropped; the card will then use full-frame still-image rendering with periodic refresh updates. |
 | `camera_refresh_seconds` | `number` | `3` | Refresh interval in seconds for non-live camera mode (`camera_live_mode: false`). Range: `1` to `30`. |
 | `map_position` | `string` | `"top"` | Position of the map relative to controls: `"top"`, `"left"`, or `"right"`. |
@@ -82,6 +84,7 @@ type: custom:sunseeker-mower-control-card
 entity: lawn_mower.sunseeker
 zone_entity: select.sunseeker_zone
 camera_entity: image.sunseeker_mower_map
+battery_entity: sensor.sunseeker_battery
 camera_live_mode: true
 camera_refresh_seconds: 3
 map_position: top
@@ -99,6 +102,7 @@ show_border: false
 
 | Version | Notes |
 |---|---|
+| 1.0.19 | Added explicit `battery_entity` configuration in the visual editor and YAML. When set, the card shows battery percentage next to mower state; when not set, battery is not shown. |
 | 1.0.18 | Fixed mowing-area point placement when `camera_live_mode` is enabled by mapping overlay clicks to the actual rendered live camera viewport instead of the full wrapper bounds. |
 | 1.0.17 | Fixed non-live camera refresh stopping after leaving Home Assistant card edit mode. The still-image refresh timer now restarts correctly when the card reconnects, so camera updates continue without needing a browser refresh. |
 | 1.0.16 | Fixed non-live camera mode refresh behavior so updates respect the configured `camera_refresh_seconds` interval instead of refreshing instantly on every state update. Also forces an immediate first still-image load when live mode is disabled, avoiding an empty map while waiting for the first interval tick. |
